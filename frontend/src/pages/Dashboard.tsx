@@ -25,25 +25,14 @@ interface ContextType {
   openAddContribution: () => void;
 }
 
-const PRESET_OPTIONS = [
-  { key: 'all', label: 'All Time' },
-  { key: 'today', label: 'Today' },
-  { key: 'this_week', label: 'This Week' },
-  { key: 'this_month', label: 'This Month' },
-  { key: 'last_month', label: 'Last Month' },
-  { key: 'last_30_days', label: 'Last 30 Days' },
-];
-
 export const Dashboard: React.FC = () => {
   const { user } = useAuth();
   const {
     currentGroup,
     fromDate,
     toDate,
-    activePreset,
     setFilterRange,
     resetFilterRange,
-    applyPreset,
   } = useGroup();
   const { openAddExpense } = useOutletContext<ContextType>();
   const { error, success } = useToast();
@@ -202,30 +191,6 @@ export const Dashboard: React.FC = () => {
               Showing All Time
             </span>
           )}
-        </div>
-
-        {/* Quick Presets Pills */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-gray-500 dark:text-gray-400 mr-1">
-            Quick Presets:
-          </span>
-          {PRESET_OPTIONS.map((preset) => {
-            const isSelected = activePreset === preset.key;
-            return (
-              <button
-                key={preset.key}
-                type="button"
-                onClick={() => applyPreset(preset.key)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all ${
-                  isSelected
-                    ? 'bg-brand-600 text-white shadow-xs font-semibold'
-                    : 'bg-gray-100 dark:bg-dark-surface text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-dark-border border border-transparent'
-                }`}
-              >
-                {preset.label}
-              </button>
-            );
-          })}
         </div>
 
         {/* Custom Date Pickers */}
