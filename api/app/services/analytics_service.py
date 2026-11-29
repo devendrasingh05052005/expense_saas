@@ -15,6 +15,10 @@ def get_dashboard_analytics(
     from_date: Optional[date] = None,
     to_date: Optional[date] = None
 ) -> DashboardAnalyticsResponse:
+    # Ensure correct chronological order
+    if from_date and to_date and from_date > to_date:
+        from_date, to_date = to_date, from_date
+
     # Build filter conditions for individual expenses
     expense_filters = [IndividualExpense.group_id == group_id]
     if from_date:
@@ -44,7 +48,14 @@ def get_dashboard_analytics(
     fund_tx_count = 0
     
     if fund:
-        # Fund filter conditions if date range applied
+        # Cumulative balance: all-time contributions minus all-time expenses
+        all_contrib = db.query(func.coalesce(func.sum(FundContribution.amount), 0.0))\
+            .filter(FundContribution.fund_id == fund.id).scalar()
+        all_spent = db.query(func.coalesce(func.sum(FundExpense.amount), 0.0))\
+            .filter(FundExpense.fund_id == fund.id).scalar()
+        fund_balance = round(float(all_contrib) - float(all_spent), 2)
+
+        # Filtered period metrics for fund expenses and contributions
         contrib_filters = [FundContribution.fund_id == fund.id]
         fund_exp_filters = [FundExpense.fund_id == fund.id]
         if from_date:
@@ -54,23 +65,20 @@ def get_dashboard_analytics(
             contrib_filters.append(FundContribution.contribution_date <= to_date)
             fund_exp_filters.append(FundExpense.expense_date <= to_date)
             
-        total_contrib = db.query(func.coalesce(func.sum(FundContribution.amount), 0.0))\
-            .filter(and_(*contrib_filters)).scalar()
-        fund_spent = db.query(func.coalesce(func.sum(FundExpense.amount), 0.0))\
+        period_spent = db.query(func.coalesce(func.sum(FundExpense.amount), 0.0))\
             .filter(and_(*fund_exp_filters)).scalar()
+        fund_spent = round(float(period_spent), 2)
         
         contrib_count = db.query(func.count(FundContribution.id))\
             .filter(and_(*contrib_filters)).scalar() or 0
         f_exp_count = db.query(func.count(FundExpense.id))\
             .filter(and_(*fund_exp_filters)).scalar() or 0
             
-        fund_balance = round(float(total_contrib) - float(fund_spent), 2)
-        fund_spent = round(float(fund_spent), 2)
         fund_tx_count = contrib_count + f_exp_count
 
     total_transactions = expense_count + fund_tx_count
 
-    # 4. Member spending breakdown
+    # 4. Member spending breakdown (filtered by date)
     member_spend_rows = db.query(
         IndividualExpense.paid_by_id,
         func.coalesce(func.sum(IndividualExpense.amount), 0.0).label("total"),
@@ -110,7 +118,7 @@ def get_dashboard_analytics(
 
     average_spending = round(total_expenses / member_count, 2) if member_count > 0 else 0.0
 
-    # 5. Category breakdown
+    # 5. Category breakdown (filtered by date)
     cat_rows = db.query(
         IndividualExpense.category,
         func.coalesce(func.sum(IndividualExpense.amount), 0.0).label("cat_total")
@@ -126,7 +134,7 @@ def get_dashboard_analytics(
             CategoryStat(category=cat_name, amount=amount, percentage=pct)
         )
 
-    # 6. Daily trends (for selected range or recent days)
+    # 6. Daily trends (filtered by date)
     daily_rows = db.query(
         IndividualExpense.expense_date,
         func.coalesce(func.sum(IndividualExpense.amount), 0.0),
@@ -144,9 +152,7 @@ def get_dashboard_analytics(
         for row in daily_rows
     ]
 
-    # 7. Monthly trends
-    # Group by year-month
-    # Note: SQLite / Postgres compatible string extraction or python aggregation
+    # 7. Monthly trends (filtered by date)
     all_expenses = db.query(IndividualExpense.expense_date, IndividualExpense.amount)\
         .filter(and_(*expense_filters))\
         .order_by(IndividualExpense.expense_date.asc()).all()

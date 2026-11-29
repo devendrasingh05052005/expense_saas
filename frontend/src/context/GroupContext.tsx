@@ -3,6 +3,58 @@ import { Group, GroupMember } from '../types';
 import { api } from '../api/client';
 import { useAuth } from './AuthContext';
 
+export interface DatePresetItem {
+  key: string;
+  label: string;
+  from: string;
+  to: string;
+}
+
+export const getDatePresets = (): Record<string, { label: string; from: string; to: string }> => {
+  const now = new Date();
+  const formatYMD = (d: Date) => {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
+  const todayStr = formatYMD(now);
+
+  // This Week (Mon - Sun)
+  const dayOfWeek = now.getDay();
+  const diffToMonday = (dayOfWeek === 0 ? -6 : 1) - dayOfWeek;
+  const monday = new Date(now);
+  monday.setDate(now.getDate() + diffToMonday);
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+
+  // This Month
+  const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const lastDayOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+
+  // Last Month
+  const firstDayOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const lastDayOfLastMonth = new Date(now.getFullYear(), now.getMonth(), 0);
+
+  // Last 30 Days
+  const thirtyDaysAgo = new Date(now);
+  thirtyDaysAgo.setDate(now.getDate() - 30);
+
+  // Last 7 Days
+  const sevenDaysAgo = new Date(now);
+  sevenDaysAgo.setDate(now.getDate() - 7);
+
+  return {
+    all: { label: 'All Time', from: '', to: '' },
+    today: { label: 'Today', from: todayStr, to: todayStr },
+    this_week: { label: 'This Week', from: formatYMD(monday), to: formatYMD(sunday) },
+    this_month: { label: 'This Month', from: formatYMD(firstDayOfMonth), to: formatYMD(lastDayOfMonth) },
+    last_month: { label: 'Last Month', from: formatYMD(firstDayOfLastMonth), to: formatYMD(lastDayOfLastMonth) },
+    last_30_days: { label: 'Last 30 Days', from: formatYMD(thirtyDaysAgo), to: todayStr },
+  };
+};
+
 interface GroupContextType {
   groups: Group[];
   currentGroup: Group | null;
@@ -10,8 +62,10 @@ interface GroupContextType {
   isLoadingGroups: boolean;
   fromDate: string;
   toDate: string;
-  setFilterRange: (from: string, to: string) => void;
+  activePreset: string;
+  setFilterRange: (from: string, to: string, presetKey?: string) => void;
   resetFilterRange: () => void;
+  applyPreset: (presetKey: string) => void;
   selectGroup: (groupId: number) => void;
   refreshGroups: () => Promise<void>;
   refreshMembers: () => Promise<void>;
@@ -29,6 +83,7 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // Date range filter state
   const [fromDate, setFromDate] = useState<string>('');
   const [toDate, setToDate] = useState<string>('');
+  const [activePreset, setActivePreset] = useState<string>('all');
 
   const refreshGroups = useCallback(async () => {
     if (!user) {
@@ -115,14 +170,28 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
-  const setFilterRange = (from: string, to: string) => {
+  const setFilterRange = (from: string, to: string, presetKey: string = 'custom') => {
     setFromDate(from);
     setToDate(to);
+    setActivePreset(presetKey);
   };
 
   const resetFilterRange = () => {
     setFromDate('');
     setToDate('');
+    setActivePreset('all');
+  };
+
+  const applyPreset = (presetKey: string) => {
+    const presets = getDatePresets();
+    const target = presets[presetKey];
+    if (target) {
+      setFromDate(target.from);
+      setToDate(target.to);
+      setActivePreset(presetKey);
+    } else {
+      resetFilterRange();
+    }
   };
 
   return (
@@ -134,8 +203,10 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         isLoadingGroups,
         fromDate,
         toDate,
+        activePreset,
         setFilterRange,
         resetFilterRange,
+        applyPreset,
         selectGroup,
         refreshGroups,
         refreshMembers,

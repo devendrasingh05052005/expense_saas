@@ -14,11 +14,23 @@ from app.utils.dependencies import get_current_user, get_group_member
 
 router = APIRouter(prefix="/groups/{group_id}/expenses", tags=["Individual Expenses"])
 
+def parse_date_param(val: Optional[str]) -> Optional[date]:
+    if not val:
+        return None
+    val = str(val).strip()
+    if not val or val.lower() in ("null", "undefined", "none", ""):
+        return None
+    try:
+        clean = val.split("T")[0]
+        return date.fromisoformat(clean)
+    except Exception:
+        return None
+
 @router.get("", response_model=List[ExpenseResponse])
 def get_expenses(
     group_id: int,
-    from_date: Optional[date] = None,
-    to_date: Optional[date] = None,
+    from_date: Optional[str] = Query(None),
+    to_date: Optional[str] = Query(None),
     member_id: Optional[int] = None,
     category: Optional[str] = None,
     search: Optional[str] = None,
@@ -30,10 +42,15 @@ def get_expenses(
 ):
     query = db.query(IndividualExpense).filter(IndividualExpense.group_id == group_id)
     
-    if from_date:
-        query = query.filter(IndividualExpense.expense_date >= from_date)
-    if to_date:
-        query = query.filter(IndividualExpense.expense_date <= to_date)
+    f_date = parse_date_param(from_date)
+    t_date = parse_date_param(to_date)
+    if f_date and t_date and f_date > t_date:
+        f_date, t_date = t_date, f_date
+
+    if f_date:
+        query = query.filter(IndividualExpense.expense_date >= f_date)
+    if t_date:
+        query = query.filter(IndividualExpense.expense_date <= t_date)
     if member_id:
         query = query.filter(IndividualExpense.paid_by_id == member_id)
     if category and category.lower() != "all":

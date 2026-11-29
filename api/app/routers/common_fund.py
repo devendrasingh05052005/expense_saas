@@ -87,15 +87,31 @@ def get_fund_summary(
         member_contributions=member_stats
     )
 
+def parse_date_param(val: Optional[str]) -> Optional[date]:
+    if not val:
+        return None
+    val = str(val).strip()
+    if not val or val.lower() in ("null", "undefined", "none", ""):
+        return None
+    try:
+        clean = val.split("T")[0]
+        return date.fromisoformat(clean)
+    except Exception:
+        return None
+
 @router.get("/transactions", response_model=List[FundTransactionItem])
 def get_fund_transactions(
     group_id: int,
-    from_date: Optional[date] = None,
-    to_date: Optional[date] = None,
+    from_date: Optional[str] = None,
+    to_date: Optional[str] = None,
     membership: GroupMember = Depends(get_group_member),
     db: Session = Depends(get_db)
 ):
     fund = get_or_create_fund(db, group_id)
+    f_date = parse_date_param(from_date)
+    t_date = parse_date_param(to_date)
+    if f_date and t_date and f_date > t_date:
+        f_date, t_date = t_date, f_date
     
     # Fetch all contributions and expenses ordered chronologically to build accurate running balance
     contributions = db.query(FundContribution).filter(FundContribution.fund_id == fund.id).all()
@@ -150,9 +166,9 @@ def get_fund_transactions(
     # Filter by date if requested
     filtered = []
     for item in computed_ledger:
-        if from_date and item["date"] < from_date:
+        if f_date and item["date"] < f_date:
             continue
-        if to_date and item["date"] > to_date:
+        if t_date and item["date"] > t_date:
             continue
             
         can_edit = (membership.role in ("admin", "co-admin")) or (item["user_id"] == membership.user_id)

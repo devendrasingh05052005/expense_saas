@@ -1,11 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Menu,
   Sun,
   Moon,
-  Plus,
   Calendar,
-  PiggyBank,
   Receipt,
   ChevronDown,
   History,
@@ -36,7 +34,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const { user } = useAuth();
   const { theme, toggleTheme } = useTheme();
-  const { fromDate, toDate, setFilterRange, resetFilterRange } = useGroup();
+  const { fromDate, toDate, activePreset, setFilterRange, resetFilterRange, applyPreset } = useGroup();
   const { isStandalone, promptInstall } = useNetwork();
   const { success } = useToast();
 
@@ -44,22 +42,50 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [tempFromDate, setTempFromDate] = useState(fromDate);
   const [tempToDate, setTempToDate] = useState(toDate);
 
+  // Sync temp dates when global fromDate/toDate changes
+  useEffect(() => {
+    setTempFromDate(fromDate);
+    setTempToDate(toDate);
+  }, [fromDate, toDate]);
+
   const handleApplyDateFilter = (e: React.FormEvent) => {
     e.preventDefault();
-    setFilterRange(tempFromDate, tempToDate);
+    let f = tempFromDate;
+    let t = tempToDate;
+    if (f && t && f > t) {
+      const temp = f;
+      f = t;
+      t = temp;
+      setTempFromDate(f);
+      setTempToDate(t);
+    }
+    setFilterRange(f, t, 'custom');
     setIsDateFilterOpen(false);
-    success('Date filter applied across all modules.');
+    success('Date filter applied across dashboard and charts.');
   };
 
   const handleResetDateFilter = () => {
-    setTempFromDate('');
-    setTempToDate('');
     resetFilterRange();
     setIsDateFilterOpen(false);
-    success('Date filters reset.');
+    success('Date filter reset to All Time.');
+  };
+
+  const handleSelectPreset = (key: string) => {
+    applyPreset(key);
+    setIsDateFilterOpen(false);
+    success(`Filtered by: ${key.replace('_', ' ')}`);
   };
 
   const hasActiveDateFilter = Boolean(fromDate || toDate);
+
+  const presets = [
+    { key: 'all', label: 'All Time' },
+    { key: 'today', label: 'Today' },
+    { key: 'this_week', label: 'This Week' },
+    { key: 'this_month', label: 'This Month' },
+    { key: 'last_month', label: 'Last Month' },
+    { key: 'last_30_days', label: 'Last 30 Days' },
+  ];
 
   return (
     <header className="sticky top-0 z-30 h-16 bg-white/90 dark:bg-dark-surface/90 backdrop-blur-md border-b border-gray-200 dark:border-dark-border px-3 sm:px-6 flex items-center justify-between transition-colors w-full min-w-0">
@@ -83,7 +109,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 : 'bg-gray-50 dark:bg-dark-card border-gray-200 dark:border-dark-border text-gray-600 dark:text-gray-300 hover:border-gray-300 dark:hover:border-gray-600'
             }`}
           >
-            <Calendar className="w-3.5 h-3.5 shrink-0" />
+            <Calendar className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400 shrink-0" />
             <span className="hidden sm:inline">
               {hasActiveDateFilter
                 ? `${fromDate || 'Start'} → ${toDate || 'Today'}`
@@ -97,8 +123,8 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Date Filter Dropdown */}
           {isDateFilterOpen && (
-            <div className="absolute left-0 mt-2 w-72 max-w-[calc(100vw-2rem)] bg-white dark:bg-dark-card rounded-2xl shadow-2xl border border-gray-200 dark:border-dark-border p-4 z-50">
-              <div className="flex items-center justify-between mb-3 pb-2 border-b border-gray-100 dark:border-dark-border">
+            <div className="absolute left-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-white dark:bg-dark-card rounded-2xl shadow-2xl border border-gray-200 dark:border-dark-border p-4 z-50 space-y-3">
+              <div className="flex items-center justify-between pb-2 border-b border-gray-100 dark:border-dark-border">
                 <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
                   Filter by Date
                 </span>
@@ -108,14 +134,37 @@ export const Navbar: React.FC<NavbarProps> = ({
                     className="flex items-center gap-1 text-[11px] text-brand-600 dark:text-brand-400 hover:underline"
                   >
                     <RotateCcw className="w-3 h-3" />
-                    Reset
+                    Reset to All Time
                   </button>
                 )}
               </div>
 
-              <form onSubmit={handleApplyDateFilter} className="space-y-3">
+              {/* Presets in dropdown */}
+              <div>
+                <span className="text-[11px] text-gray-400 block mb-1.5 font-medium">Quick Presets</span>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {presets.map((p) => (
+                    <button
+                      key={p.key}
+                      type="button"
+                      onClick={() => handleSelectPreset(p.key)}
+                      className={`px-2 py-1.5 rounded-lg text-xs font-medium text-center transition-all ${
+                        activePreset === p.key
+                          ? 'bg-brand-600 text-white font-semibold shadow-xs'
+                          : 'bg-gray-50 dark:bg-dark-surface text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-border'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Custom Date Form */}
+              <form onSubmit={handleApplyDateFilter} className="space-y-2.5 pt-1 border-t border-gray-100 dark:border-dark-border">
+                <span className="text-[11px] text-gray-400 block font-medium">Custom Range</span>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  <label className="block text-[11px] font-medium text-gray-600 dark:text-gray-400 mb-1">
                     From Date
                   </label>
                   <input
@@ -126,7 +175,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  <label className="block text-[11px] font-medium text-gray-600 dark:text-gray-400 mb-1">
                     To Date
                   </label>
                   <input
