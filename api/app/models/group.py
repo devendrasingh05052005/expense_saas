@@ -28,6 +28,7 @@ class Group(Base):
     fund = relationship("CommonFund", back_populates="group", uselist=False, cascade="all, delete-orphan")
     settlements = relationship("SettlementPayment", back_populates="group", cascade="all, delete-orphan")
     activities = relationship("ActivityLog", back_populates="group", cascade="all, delete-orphan")
+    invitations = relationship("GroupInvitation", back_populates="group", cascade="all, delete-orphan")
 
 class GroupMember(Base):
     __tablename__ = "group_members"
@@ -58,5 +59,5 @@ class GroupInvitation(Base):
     created_at = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)
     expires_at = Column(DateTime, nullable=False)
 
-    group = relationship("Group")
+    group = relationship("Group", back_populates="invitations")
     invited_by = relationship("User")

@@ -69,6 +69,7 @@ interface GroupContextType {
   selectGroup: (groupId: number) => void;
   refreshGroups: () => Promise<void>;
   refreshMembers: () => Promise<void>;
+  deleteGroup: (groupId: number) => Promise<void>;
 }
 
 const GroupContext = createContext<GroupContextType | undefined>(undefined);
@@ -109,6 +110,7 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         localStorage.setItem('active_group_id', String(target.id));
       } else {
         setCurrentGroup(null);
+        localStorage.removeItem('active_group_id');
       }
     } catch (err) {
       console.error('Failed to fetch groups:', err);
@@ -135,9 +137,7 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [refreshGroups]);
 
   useEffect(() => {
-    if (currentGroup) {
-      refreshMembers();
-    }
+    refreshMembers();
   }, [currentGroup, refreshMembers]);
 
   // Auto-sync across devices on window focus, visibility change, and network reconnect
@@ -168,6 +168,14 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setCurrentGroup(target);
       localStorage.setItem('active_group_id', String(target.id));
     }
+  };
+
+  const deleteGroup = async (groupId: number) => {
+    await api.deleteGroup(groupId);
+    if (localStorage.getItem('active_group_id') === String(groupId)) {
+      localStorage.removeItem('active_group_id');
+    }
+    await refreshGroups();
   };
 
   const setFilterRange = (from: string, to: string, presetKey: string = 'custom') => {
@@ -210,6 +218,7 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         selectGroup,
         refreshGroups,
         refreshMembers,
+        deleteGroup,
       }}
     >
       {children}

@@ -195,6 +195,31 @@ def update_group(
         created_at=group.created_at
     )
 
+@router.delete("/{group_id}")
+def delete_group(
+    group_id: int,
+    membership: GroupMember = Depends(get_group_member),
+    db: Session = Depends(get_db)
+):
+    if membership.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the group admin can delete this group."
+        )
+
+    group = membership.group
+    if not group:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Group not found."
+        )
+
+    group_name = group.name
+    db.delete(group)
+    db.commit()
+
+    return {"message": f"Group '{group_name}' deleted successfully."}
+
 @router.get("/{group_id}/members", response_model=List[GroupMemberResponse])
 def get_group_members(
     group_id: int,

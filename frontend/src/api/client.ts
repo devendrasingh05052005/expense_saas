@@ -64,6 +64,7 @@ export const api = {
   joinGroup: (body: { invite_code: string }) => request<any>('/groups/join', { method: 'POST', body: JSON.stringify(body) }),
   getGroup: (groupId: number) => request<any>(`/groups/${groupId}`),
   updateGroup: (groupId: number, body: any) => request<any>(`/groups/${groupId}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteGroup: (groupId: number) => request<any>(`/groups/${groupId}`, { method: 'DELETE' }),
   getMembers: (groupId: number) => request<any[]>(`/groups/${groupId}/members`),
   inviteMember: (groupId: number, body: { email: string; role?: string }) => request<any>(`/groups/${groupId}/members/invite`, { method: 'POST', body: JSON.stringify(body) }),
   removeMember: (groupId: number, userId: number) => request<any>(`/groups/${groupId}/members/${userId}`, { method: 'DELETE' }),

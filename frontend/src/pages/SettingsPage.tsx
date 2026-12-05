@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Settings as SettingsIcon,
   Sun,
@@ -8,7 +9,9 @@ import {
   Building2,
   User,
   ShieldCheck,
-  CheckCircle2
+  CheckCircle2,
+  Trash2,
+  AlertTriangle
 } from 'lucide-react';
 import { useGroup } from '../context/GroupContext';
 import { useAuth } from '../context/AuthContext';
@@ -17,19 +20,45 @@ import { useToast } from '../context/ToastContext';
 import { api } from '../api/client';
 import { Button } from '../components/common/Button';
 import { Input } from '../components/common/Input';
+import { ConfirmDialog } from '../components/common/ConfirmDialog';
 
 export const SettingsPage: React.FC = () => {
-  const { currentGroup, refreshGroups } = useGroup();
+  const { currentGroup, refreshGroups, deleteGroup } = useGroup();
   const { user } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { success, error } = useToast();
+  const navigate = useNavigate();
 
   const [groupName, setGroupName] = useState(currentGroup?.name || '');
   const [description, setDescription] = useState(currentGroup?.description || '');
   const [isSaving, setIsSaving] = useState(false);
   const [isSeeding, setIsSeeding] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const isAdmin = currentGroup?.user_role === 'admin' || currentGroup?.user_role === 'co-admin';
+  const isPrimaryAdmin = currentGroup?.user_role === 'admin';
+
+  useEffect(() => {
+    setGroupName(currentGroup?.name || '');
+    setDescription(currentGroup?.description || '');
+  }, [currentGroup?.id, currentGroup?.name, currentGroup?.description]);
+
+  const handleDeleteGroup = async () => {
+    if (!currentGroup) return;
+    setIsDeleting(true);
+    const deletedName = currentGroup.name;
+    try {
+      await deleteGroup(currentGroup.id);
+      setIsDeleteOpen(false);
+      success(`Group "${deletedName}" deleted successfully.`);
+      navigate('/');
+    } catch (err: any) {
+      error(err.message || 'Failed to delete group.');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const handleSaveGroup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -188,6 +217,47 @@ export const SettingsPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Danger Zone Card (Group Admin Only) */}
+      {isPrimaryAdmin && currentGroup && (
+        <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/20 p-6 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="p-2 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-semibold text-sm text-rose-900 dark:text-rose-200">
+                  Danger Zone — Delete Group
+                </h3>
+                <p className="text-xs text-rose-700/80 dark:text-rose-300/80 mt-0.5">
+                  Permanently delete <strong>{currentGroup.name}</strong> and all of its expenses, common fund history, settlements, and member records. This action cannot be undone.
+                </p>
+              </div>
+            </div>
+
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => setIsDeleteOpen(true)}
+              leftIcon={<Trash2 className="w-4 h-4" />}
+              className="shrink-0"
+            >
+              Delete Group
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <ConfirmDialog
+        isOpen={isDeleteOpen}
+        onClose={() => setIsDeleteOpen(false)}
+        onConfirm={handleDeleteGroup}
+        title="Delete Group Permanently"
+        message={`Are you sure you want to permanently delete "${currentGroup?.name}"? All expenses, common fund contributions, settlements, and member data will be lost forever.`}
+        confirmLabel="Yes, Delete Group"
+        isLoading={isDeleting}
+      />
     </div>
   );
 };

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Users,
   UserPlus,
@@ -20,16 +21,20 @@ import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { InviteMemberModal } from '../components/groups/InviteMemberModal';
 
 export const MembersPage: React.FC = () => {
-  const { currentGroup, members, refreshMembers } = useGroup();
+  const { currentGroup, members, refreshMembers, deleteGroup } = useGroup();
   const { user } = useAuth();
   const { success, error } = useToast();
+  const navigate = useNavigate();
 
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [memberToRemove, setMemberToRemove] = useState<GroupMember | null>(null);
   const [isRemoving, setIsRemoving] = useState(false);
+  const [isDeleteGroupOpen, setIsDeleteGroupOpen] = useState(false);
+  const [isDeletingGroup, setIsDeletingGroup] = useState(false);
   const [hasCopiedCode, setHasCopiedCode] = useState(false);
 
   const isAdmin = currentGroup?.user_role === 'admin' || currentGroup?.user_role === 'co-admin';
+  const isPrimaryAdmin = currentGroup?.user_role === 'admin';
 
   const handleCopyCode = () => {
     if (currentGroup?.invite_code) {
@@ -52,6 +57,22 @@ export const MembersPage: React.FC = () => {
       error(err.message || 'Failed to remove member.');
     } finally {
       setIsRemoving(false);
+    }
+  };
+
+  const handleDeleteGroupConfirm = async () => {
+    if (!currentGroup) return;
+    setIsDeletingGroup(true);
+    const deletedName = currentGroup.name;
+    try {
+      await deleteGroup(currentGroup.id);
+      setIsDeleteGroupOpen(false);
+      success(`Group "${deletedName}" deleted successfully.`);
+      navigate('/');
+    } catch (err: any) {
+      error(err.message || 'Failed to delete group.');
+    } finally {
+      setIsDeletingGroup(false);
     }
   };
 
@@ -79,9 +100,20 @@ export const MembersPage: React.FC = () => {
           </p>
         </div>
 
-        <Button onClick={() => setIsInviteOpen(true)} leftIcon={<UserPlus className="w-4 h-4" />}>
-          Invite Roommate
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {isPrimaryAdmin && currentGroup && (
+            <Button
+              variant="danger"
+              onClick={() => setIsDeleteGroupOpen(true)}
+              leftIcon={<Trash2 className="w-4 h-4" />}
+            >
+              Delete Group
+            </Button>
+          )}
+          <Button onClick={() => setIsInviteOpen(true)} leftIcon={<UserPlus className="w-4 h-4" />}>
+            Invite Roommate
+          </Button>
+        </div>
       </div>
 
       {/* Group Invite Code Banner */}
@@ -220,6 +252,17 @@ export const MembersPage: React.FC = () => {
         message={`Are you sure you want to remove ${memberToRemove?.full_name} from ${currentGroup?.name}?`}
         confirmLabel="Yes, Remove"
         isLoading={isRemoving}
+      />
+
+      {/* Delete Group Confirmation */}
+      <ConfirmDialog
+        isOpen={isDeleteGroupOpen}
+        onClose={() => setIsDeleteGroupOpen(false)}
+        onConfirm={handleDeleteGroupConfirm}
+        title="Delete Group Permanently"
+        message={`Are you sure you want to permanently delete "${currentGroup?.name}"? All expenses, common fund contributions, settlements, and member data will be lost forever.`}
+        confirmLabel="Yes, Delete Group"
+        isLoading={isDeletingGroup}
       />
     </div>
   );
